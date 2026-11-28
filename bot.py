@@ -19,7 +19,7 @@ conn.commit()
 # --- БОТ ---
 @dp.message(CommandStart())
 async def start_cmd(message: types.Message):
-    web_app = WebAppInfo(url="https://apatia666.github.io/my-map/")
+    web_app = WebAppInfo(url="https://apatia666.github.io/my-map/index2.html")
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🌐 Открыть RP WORLD", web_app=web_app)]
     ])
