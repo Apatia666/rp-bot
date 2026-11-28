@@ -1,97 +1,107 @@
-Microsoft Windows [Version 10.0.19045.6456]
-(c) Корпорация Майкрософт (Microsoft Corporation). Все права защищены.
+import asyncio
+import sqlite3
+from aiogram import Bot, Dispatcher, types
+from aiogram.filters import CommandStart, Command
+from aiohttp import web
 
-C:\Users\USER>cd desktor
-Системе не удается найти указанный путь.
+TOKEN = "9203825017:AAGVfBx5p_Hffp0LThIJKSP1xSWb5xpZvA4"
+bot = Bot(token=TOKEN)
+dp = Dispatcher()
 
-C:\Users\USER>cd desktop
+# --- БАЗА ДАННЫХ ---
+conn = sqlite3.connect('activity.db')
+cursor = conn.cursor()
+cursor.execute('''CREATE TABLE IF NOT EXISTS users
+                  (user_id INTEGER PRIMARY KEY, username TEXT, count INTEGER, xp INTEGER)''')
+conn.commit()
 
-C:\Users\USER\Desktop>python bot.py
-Бот запущен! Считаю сообщения!
-Сервер для сайта запущен на порту 8080!
-Traceback (most recent call last):
-  File "C:\Users\USER\Desktop\bot.py", line 94, in <module>
-    asyncio.run(main())
-    ~~~~~~~~~~~^^^^^^^^
-  File "C:\Users\USER\AppData\Local\Python\pythoncore-3.14-64\Lib\asyncio\runners.py", line 205, in run
-    return runner.run(main)
-           ~~~~~~~~~~^^^^^^
-  File "C:\Users\USER\AppData\Local\Python\pythoncore-3.14-64\Lib\asyncio\runners.py", line 128, in run
-    return self._loop.run_until_complete(task)
-           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
-  File "C:\Users\USER\AppData\Local\Python\pythoncore-3.14-64\Lib\asyncio\base_events.py", line 720, in run_until_complete
-    return future.result()
-           ~~~~~~~~~~~~~^^
-  File "C:\Users\USER\Desktop\bot.py", line 88, in main
-    await asyncio.gather(
-    ...<2 lines>...
-    )
-  File "C:\Users\USER\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\aiogram\dispatcher\dispatcher.py", line 739, in start_polling
-    await asyncio.gather(*done)
-  File "C:\Users\USER\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\aiogram\dispatcher\dispatcher.py", line 472, in _polling
-    user = await bot.me()
-           ^^^^^^^^^^^^^^
-  File "C:\Users\USER\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\aiogram\client\bot.py", line 401, in me
-    self._me = await self.get_me()
-               ^^^^^^^^^^^^^^^^^^^
-  File "C:\Users\USER\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\aiogram\client\bot.py", line 1861, in get_me
-    return await self(call, request_timeout=request_timeout)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\Users\USER\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\aiogram\client\bot.py", line 545, in __call__
-    return await self.session(self, method, timeout=request_timeout)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\Users\USER\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\aiogram\client\session\base.py", line 268, in __call__
-    return cast(TelegramType, await middleware(bot, method))
-                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\Users\USER\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\aiogram\client\session\aiohttp.py", line 243, in make_request
-    raise error from None
-aiogram.exceptions.TelegramNetworkError: HTTP Client says - ClientConnectorError: Cannot connect to host api.telegram.org:443 ssl:default [Превышен таймаут семафора]
+# --- БОТ ---
+@dp.message(CommandStart())
+async def start_cmd(message: types.Message):
+    await message.answer(f"Привет, {message.from_user.first_name}! Я бот проекта RP WORLD.\n\n"
+                         f"📜 Правила: https://telegra.ph/Pravila-gruppy-RP-WORLD-08-18\n"
+                         f"🏆 Узнать активность: /active")
 
-C:\Users\USER\Desktop>python bot.py
-Бот запущен! Считаю сообщения!
-Сервер для сайта запущен на порту 8080!
-Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
-Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 9203825017)
-Traceback (most recent call last):
-  File "C:\Users\USER\AppData\Local\Python\pythoncore-3.14-64\Lib\asyncio\runners.py", line 128, in run
-    return self._loop.run_until_complete(task)
-           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
-  File "C:\Users\USER\AppData\Local\Python\pythoncore-3.14-64\Lib\asyncio\base_events.py", line 720, in run_until_complete
-    return future.result()
-           ~~~~~~~~~~~~~^^
-  File "C:\Users\USER\Desktop\bot.py", line 88, in main
-        response.headers['Access-Control-Allow-Headers'] = 'Content-Type'
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    ...<2 lines>...
-    async def start_server():
-    ^^^^^
-  File "C:\Users\USER\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\aiogram\dispatcher\dispatcher.py", line 729, in start_polling
-    done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\Users\USER\AppData\Local\Python\pythoncore-3.14-64\Lib\asyncio\tasks.py", line 432, in wait
-    return await _wait(fs, timeout, return_when, loop)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\Users\USER\AppData\Local\Python\pythoncore-3.14-64\Lib\asyncio\tasks.py", line 521, in _wait
-    await waiter
-asyncio.exceptions.CancelledError
+@dp.message(Command("active"))
+async def show_active(message: types.Message):
+    cursor.execute("SELECT username, count, xp FROM users ORDER BY count DESC LIMIT 5")
+    users = cursor.fetchall()
+    if not users:
+        await message.reply("Пока нет активности.")
+        return
+    text = "⚡ <b>Топ активности:</b>\n\n"
+    for i, (username, count, xp) in enumerate(users, 1):
+        text += f"{i}. @{username} — {count} сообщ. (Очков: {xp})\n"
+    await message.reply(text, parse_mode="HTML")
 
-During handling of the above exception, another exception occurred:
+@dp.message()
+async def count_activity(message: types.Message):
+    if message.text and message.text.startswith('/'): return
+    user_id = message.from_user.id
+    username = message.from_user.username or message.from_user.first_name
+    cursor.execute("SELECT count, xp FROM users WHERE user_id = ?", (user_id,))
+    result = cursor.fetchone()
+    if result:
+        current_count = result[0] + 1
+        current_xp = result[1]
+        if current_count % 10 == 0:
+            current_xp += 5
+            await message.reply(f"🎉 +5 очков за активность! (Всего: {current_count})")
+        cursor.execute("UPDATE users SET count = ?, xp = ? WHERE user_id = ?", (current_count, current_xp, user_id))
+    else:
+        cursor.execute("INSERT INTO users (user_id, username, count, xp) VALUES (?, ?, ?, ?)", (user_id, username, 1, 0))
+    conn.commit()
 
-Traceback (most recent call last):
-  File "C:\Users\USER\Desktop\bot.py", line 94, in <module>
+# --- СЕРВЕР ДЛЯ САЙТА (API) ---
+async def handle_get_user(request):
+    user_id = request.query.get('id')
+    if not user_id:
+        return web.json_response({"error": "No ID provided"}, status=400)
+    cursor.execute("SELECT username, xp, count FROM users WHERE user_id = ?", (user_id,))
+    user = cursor.fetchone()
+    if user:
+        return web.json_response({
+            "username": user[0],
+            "xp": user[1],
+            "count": user[2]
+        })
+    else:
+        return web.json_response({"error": "User not found"}, status=404)
+
+async def handle_top(request):
+    cursor.execute("SELECT username, xp, count FROM users ORDER BY xp DESC LIMIT 10")
+    users = cursor.fetchall()
+    return web.json_response([
+        {"username": u[0], "xp": u[1], "count": u[2]} for u in users
+    ])
+
+@web.middleware
+async def cors_middleware(request, handler):
+    if request.method == 'OPTIONS':
+        response = web.Response()
+    else:
+        response = await handler(request)
+    response.headers['Access-Control-Allow-Origin'] = '*'
+    response.headers['Access-Control-Allow-Methods'] = 'GET, OPTIONS'
+    response.headers['Access-Control-Allow-Headers'] = 'Content-Type'
+    return response
+
+async def start_server():
+    app = web.Application(middlewares=[cors_middleware])
+    app.router.add_get('/api/get_user', handle_get_user)
     app.router.add_get('/api/top', handle_top)
-    ^^^^^^^^^^^^^^^^^^^
-  File "C:\Users\USER\AppData\Local\Python\pythoncore-3.14-64\Lib\asyncio\runners.py", line 205, in run
-    return runner.run(main)
-           ~~~~~~~~~~^^^^^^
-  File "C:\Users\USER\AppData\Local\Python\pythoncore-3.14-64\Lib\asyncio\runners.py", line 133, in run
-    raise KeyboardInterrupt()
-KeyboardInterrupt
-^C
-C:\Users\USER\Desktop>python bot.py
-Бот запущен! Считаю сообщения!
-Сервер для сайта запущен на порту 8080!
-Failed to fetch updates - TelegramNetworkError: HTTP Client says - Request timeout error
-Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 9203825017)
-Failed to fetch updates - TelegramNetworkError: HTTP Client says - ClientConnectorError: Cannot connect to host api.telegram.org:443 ssl:default [Указанное сетевое имя более недоступно]
-Sleep for 1.386777 seconds and try again... (tryings = 1, bot id = 9203825017)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, '0.0.0.0', 8080)
+    await site.start()
+    print("Сервер для сайта запущен на порту 8080!")
+
+async def main():
+    print("Бот запущен! Считаю сообщения!")
+    await asyncio.gather(
+        dp.start_polling(bot),
+        start_server()
+    )
+
+if __name__ == "__main__":
+    asyncio.run(main())
