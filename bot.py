@@ -92,6 +92,24 @@ async def handle_get_user(request):
         })
     else:
         return web.json_response({"error": "User not found"}, status=404)
+# Поиск игрока по нику для сайта
+async def handle_find_user(request):
+    nickname = request.query.get('nickname')
+    if not nickname:
+        return web.json_response({"error": "No nickname"}, status=400)
+    
+    cursor.execute("SELECT user_id, username, xp, count FROM users WHERE LOWER(username) = LOWER(?)", (nickname,))
+    user = cursor.fetchone()
+    
+    if user:
+        return web.json_response({
+            "user_id": user[0],
+            "username": user[1],
+            "xp": user[2],
+            "count": user[3]
+        })
+    else:
+        return web.json_response({"error": "User not found"}, status=404)
 
 async def handle_top(request):
     cursor.execute("SELECT username, xp, count FROM users ORDER BY xp DESC LIMIT 10")
@@ -114,6 +132,7 @@ async def cors_middleware(request, handler):
 async def start_server():
     app = web.Application(middlewares=[cors_middleware])
     app.router.add_get('/api/get_user', handle_get_user)
+      app.router.add_get('/api/find_user', handle_find_user)
     app.router.add_get('/api/top', handle_top)
     runner = web.AppRunner(app)
     await runner.setup()
