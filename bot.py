@@ -9,38 +9,31 @@ TOKEN = "9203825017:AAGVfBx5p_Hffp0LThIJKSP1xSWb5xpZvA4"
 bot = Bot(token=TOKEN)
 dp = Dispatcher()
 
-# --- БАЗА ДАННЫХ ---
 conn = sqlite3.connect('activity.db')
 cursor = conn.cursor()
 cursor.execute('''CREATE TABLE IF NOT EXISTS users
                   (user_id INTEGER PRIMARY KEY, username TEXT, count INTEGER, xp INTEGER)''')
 conn.commit()
 
-# --- БОТ ---
 @dp.message(CommandStart())
 async def start_cmd(message: types.Message):
-    web_app = WebAppInfo(url="https://apatia666.github.io/my-map/index2.html")
+    web_app = WebAppInfo(url="https://apatia666.github.io/my-map/")
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🌐 Открыть RP WORLD", web_app=web_app)]
     ])
-    
     await message.answer(f"Привет, {message.from_user.first_name}! Я бот проекта RP WORLD.\n\n"
                          f"📜 Правила: https://telegra.ph/Pravila-gruppy-RP-WORLD-08-18\n"
                          f"🏆 Узнать активность: /active\n"
-                         f"🌐 Открыть сайт: /site", 
-                         reply_markup=keyboard)
+                         f"🌐 Открыть сайт: /site", reply_markup=keyboard)
 
-# Новая команда для групп
 @dp.message(Command("site"))
 async def show_site_link(message: types.Message):
     if message.chat.type in ['group', 'supergroup']:
-        # В группах отправляем кнопку-ссылку
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="🌐 Перейти на сайт", url="https://apatia666.github.io/my-map/")]
         ])
         await message.reply("Чтобы открыть сайт со своими очками, нажми на кнопку ниже 👇", reply_markup=keyboard)
     else:
-        # В личке отправляем WebApp кнопку
         web_app = WebAppInfo(url="https://apatia666.github.io/my-map/")
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="🌐 Открыть RP WORLD", web_app=web_app)]
@@ -77,53 +70,46 @@ async def count_activity(message: types.Message):
         cursor.execute("INSERT INTO users (user_id, username, count, xp) VALUES (?, ?, ?, ?)", (user_id, username, 1, 0))
     conn.commit()
 
-# --- СЕРВЕР ДЛЯ САЙТА (API) ---
 async def handle_get_user(request):
     user_id = request.query.get('id')
-    if not user_id:
-        return web.json_response({"error": "No ID provided"}, status=400)
+    if not user_id: return web.json_response({"error": "No ID"}, status=400)
     cursor.execute("SELECT username, xp, count FROM users WHERE user_id = ?", (user_id,))
     user = cursor.fetchone()
     if user:
-        return web.json_response({
-            "username": user[0],
-            "xp": user[1],
-            "count": user[2]
-        })
-    else:
-        return web.json_response({"error": "User not found"}, status=404)
-# Поиск игрока по нику для сайта
+        return web.json_response({"username": user[0], "xp": user[1], "count": user[2]})
+    return web.json_response({"error": "User not found"}, status=404)
+
 async def handle_find_user(request):
     nickname = request.query.get('nickname')
-    if not nickname:
-        return web.json_response({"error": "No nickname"}, status=400)
-    
+    if not nickname: return web.json_response({"error": "No nickname"}, status=400)
     cursor.execute("SELECT user_id, username, xp, count FROM users WHERE LOWER(username) = LOWER(?)", (nickname,))
     user = cursor.fetchone()
-    
     if user:
-        return web.json_response({
-            "user_id": user[0],
-            "username": user[1],
-            "xp": user[2],
-            "count": user[3]
-        })
-    else:
-        return web.json_response({"error": "User not found"}, status=404)
+        return web.json_response({"user_id": user[0], "username": user[1], "xp": user[2], "count": user[3]})
+    return web.json_response({"error": "User not found"}, status=404)
 
 async def handle_top(request):
     cursor.execute("SELECT username, xp, count FROM users ORDER BY xp DESC LIMIT 10")
     users = cursor.fetchall()
-    return web.json_response([
-        {"username": u[0], "xp": u[1], "count": u[2]} for u in users
-    ])
+    return web.json_response([{"username": u[0], "xp": u[1], "count": u[2]} for u in users])
+
+# ВОТ ОНА, ФУНКЦИЯ ПОДАРКА
+async def handle_give_bonus(request):
+    user_id = request.query.get('id')
+    if not user_id: return web.json_response({"error": "No ID"}, status=400)
+    cursor.execute("SELECT xp FROM users WHERE user_id = ?", (user_id,))
+    user = cursor.fetchone()
+    if user:
+        new_xp = user[0] + 10
+        cursor.execute("UPDATE users SET xp = ? WHERE user_id = ?", (new_xp, user_id))
+        conn.commit()
+        return web.json_response({"status": "ok", "bonus": 10})
+    return web.json_response({"error": "User not found"}, status=404)
 
 @web.middleware
 async def cors_middleware(request, handler):
-    if request.method == 'OPTIONS':
-        response = web.Response()
-    else:
-        response = await handler(request)
+    if request.method == 'OPTIONS': response = web.Response()
+    else: response = await handler(request)
     response.headers['Access-Control-Allow-Origin'] = '*'
     response.headers['Access-Control-Allow-Methods'] = 'GET, OPTIONS'
     response.headers['Access-Control-Allow-Headers'] = 'Content-Type'
@@ -134,6 +120,7 @@ async def start_server():
     app.router.add_get('/api/get_user', handle_get_user)
     app.router.add_get('/api/find_user', handle_find_user)
     app.router.add_get('/api/top', handle_top)
+    app.router.add_get('/api/give_bonus', handle_give_bonus) # Добавили маршрут
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, '0.0.0.0', 8080)
@@ -142,10 +129,7 @@ async def start_server():
 
 async def main():
     print("Бот запущен! Считаю сообщения!")
-    await asyncio.gather(
-        dp.start_polling(bot),
-        start_server()
-    )
+    await asyncio.gather(dp.start_polling(bot), start_server())
 
 if __name__ == "__main__":
     asyncio.run(main())
