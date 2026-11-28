@@ -132,7 +132,7 @@ async def cors_middleware(request, handler):
 async def start_server():
     app = web.Application(middlewares=[cors_middleware])
     app.router.add_get('/api/get_user', handle_get_user)
-      app.router.add_get('/api/find_user', handle_find_user)
+    app.router.add_get('/api/find_user', handle_find_user)
     app.router.add_get('/api/top', handle_top)
     runner = web.AppRunner(app)
     await runner.setup()
