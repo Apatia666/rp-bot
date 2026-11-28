@@ -16,11 +16,19 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS users
 conn.commit()
 
 # --- БОТ ---
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
+
 @dp.message(CommandStart())
 async def start_cmd(message: types.Message):
+    web_app = WebAppInfo(url="https://apatia666.github.io/my-map/")
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🌐 Открыть RP WORLD", web_app=web_app)]
+    ])
+    
     await message.answer(f"Привет, {message.from_user.first_name}! Я бот проекта RP WORLD.\n\n"
                          f"📜 Правила: https://telegra.ph/Pravila-gruppy-RP-WORLD-08-18\n"
-                         f"🏆 Узнать активность: /active")
+                         f"🏆 Узнать активность: /active", 
+                         reply_markup=keyboard)
 
 @dp.message(Command("active"))
 async def show_active(message: types.Message):
