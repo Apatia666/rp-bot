@@ -3,6 +3,7 @@ import sqlite3
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import CommandStart, Command
 from aiohttp import web
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 
 TOKEN = "9203825017:AAGVfBx5p_Hffp0LThIJKSP1xSWb5xpZvA4"
 bot = Bot(token=TOKEN)
@@ -16,8 +17,6 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS users
 conn.commit()
 
 # --- БОТ ---
-from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
-
 @dp.message(CommandStart())
 async def start_cmd(message: types.Message):
     web_app = WebAppInfo(url="https://apatia666.github.io/my-map/")
@@ -27,8 +26,26 @@ async def start_cmd(message: types.Message):
     
     await message.answer(f"Привет, {message.from_user.first_name}! Я бот проекта RP WORLD.\n\n"
                          f"📜 Правила: https://telegra.ph/Pravila-gruppy-RP-WORLD-08-18\n"
-                         f"🏆 Узнать активность: /active", 
+                         f"🏆 Узнать активность: /active\n"
+                         f"🌐 Открыть сайт: /site", 
                          reply_markup=keyboard)
+
+# Новая команда для групп
+@dp.message(Command("site"))
+async def show_site_link(message: types.Message):
+    if message.chat.type in ['group', 'supergroup']:
+        # В группах отправляем кнопку-ссылку
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🌐 Перейти на сайт", url="https://apatia666.github.io/my-map/")]
+        ])
+        await message.reply("Чтобы открыть сайт со своими очками, нажми на кнопку ниже 👇", reply_markup=keyboard)
+    else:
+        # В личке отправляем WebApp кнопку
+        web_app = WebAppInfo(url="https://apatia666.github.io/my-map/")
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🌐 Открыть RP WORLD", web_app=web_app)]
+        ])
+        await message.answer("Жми, чтобы открыть сайт 👇", reply_markup=keyboard)
 
 @dp.message(Command("active"))
 async def show_active(message: types.Message):
