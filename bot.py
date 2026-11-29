@@ -93,7 +93,6 @@ async def handle_top(request):
     users = cursor.fetchall()
     return web.json_response([{"username": u[0], "xp": u[1], "count": u[2]} for u in users])
 
-# ВОТ ОНА, ФУНКЦИЯ ПОДАРКА
 async def handle_give_bonus(request):
     user_id = request.query.get('id')
     if not user_id: return web.json_response({"error": "No ID"}, status=400)
@@ -105,6 +104,33 @@ async def handle_give_bonus(request):
         conn.commit()
         return web.json_response({"status": "ok", "bonus": 10})
     return web.json_response({"error": "User not found"}, status=404)
+
+# НОВОЕ: Выдача очков по промокоду
+async def handle_restore(request):
+    user_id = request.query.get('id')
+    code = request.query.get('code')
+    
+    if not user_id or not code:
+        return web.json_response({"error": "Missing data"}, status=400)
+        
+    # ТВОЙ СЕКРЕТНЫЙ КОД (можешь поменять на любой)
+    if code == "BOOST666": 
+        bonus_xp = 100 # Сколько очков дать
+        bonus_msg = 50 # Сколько сообщений дать
+        
+        cursor.execute("SELECT count, xp FROM users WHERE user_id = ?", (user_id,))
+        user = cursor.fetchone()
+        
+        if user:
+            new_count = user[0] + bonus_msg
+            new_xp = user[1] + bonus_xp
+            cursor.execute("UPDATE users SET count = ?, xp = ? WHERE user_id = ?", (new_count, new_xp, user_id))
+            conn.commit()
+            return web.json_response({"status": "ok", "added_xp": bonus_xp, "added_msg": bonus_msg})
+        else:
+            return web.json_response({"error": "User not found"}, status=404)
+    else:
+        return web.json_response({"error": "Invalid code"}, status=403)
 
 @web.middleware
 async def cors_middleware(request, handler):
@@ -120,7 +146,8 @@ async def start_server():
     app.router.add_get('/api/get_user', handle_get_user)
     app.router.add_get('/api/find_user', handle_find_user)
     app.router.add_get('/api/top', handle_top)
-    app.router.add_get('/api/give_bonus', handle_give_bonus) # Добавили маршрут
+    app.router.add_get('/api/give_bonus', handle_give_bonus)
+    app.router.add_get('/api/restore', handle_restore) # Новый маршрут
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, '0.0.0.0', 8080)
